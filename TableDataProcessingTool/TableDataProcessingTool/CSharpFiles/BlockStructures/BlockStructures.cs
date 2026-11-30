@@ -27,6 +27,7 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public BlockStructures(string Command, BlockStructures InputParameters)
         {
+            this.BlockStructureList = new List<BlockStructure>();
             if (Command.Equals("DCT"))            //    Data Construction Test
             {
                 
