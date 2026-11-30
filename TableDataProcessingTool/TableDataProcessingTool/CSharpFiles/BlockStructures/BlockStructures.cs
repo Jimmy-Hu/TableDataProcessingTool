@@ -645,6 +645,10 @@ namespace TableDataProcessingTool.CSharpFiles
         public override bool Equals(object obj)
         {
             BlockStructures InputBlockStructures = obj as BlockStructures;
+            if (InputBlockStructures == null)
+            {
+                return false;
+            }
             if (InputBlockStructures.Size().Equals(this.Size()).Equals(false))
             {
                 return false;
