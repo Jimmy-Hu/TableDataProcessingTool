@@ -1255,30 +1255,25 @@ namespace TableDataProcessingTool.CSharpFiles
         /// </returns>
         public Tuple<int, List<Tuple<uint, uint>>> Contains(string TargetString)
         {
-            var TargetObjectLocation = new List<Tuple<uint, uint>>();
-            /*
-            for (int LoopNumberY = 0; LoopNumberY < this.GetBlockSizeY(); LoopNumberY++)
-            {
-                for (uint LoopNumberX = 0; LoopNumberX < this.GetBlockSizeX(); LoopNumberX++)
-                {
-                    if (this.GetCell(LoopNumberX, LoopNumberY).GetString().Contains(TargetString))
-                    {
-                        TargetObjectLocation.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
-                    }
-                }
-            }
-            */
+            var targetBag = new ConcurrentBag<Tuple<uint, uint>>();
+            int sizeY = this.GetBlockSizeY();
+            int sizeX = this.GetBlockSizeX();
 
-            Parallel.For(0, this.GetBlockSizeY(), (LoopNumberY, state) =>
+            Parallel.For(0, sizeY, LoopNumberY =>
             {
-                for (uint LoopNumberX = 0; LoopNumberX < this.GetBlockSizeX(); LoopNumberX++)
+                for (uint LoopNumberX = 0; LoopNumberX < sizeX; LoopNumberX++)
                 {
                     if (this.GetCell(LoopNumberX, LoopNumberY).GetString().Contains(TargetString))
                     {
-                        TargetObjectLocation.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
+                        targetBag.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
                     }
                 }
             });
+
+            var TargetObjectLocation = targetBag
+                .OrderBy(loc => loc.Item2)
+                .ThenBy(loc => loc.Item1)
+                .ToList();
 
             return new Tuple<int, List<Tuple<uint, uint>>>(TargetObjectLocation.Count, TargetObjectLocation);
         }
@@ -1690,18 +1685,19 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public double Maximum()
         {
-            var output = GetCell(0, 0).GetDouble().Value;
+            double? max = null;
             for (int y = 0; y < this.GetBlockSizeY(); y++)
             {
                 for (int x = 0; x < this.GetBlockSizeX(); x++)
                 {
-                    if(output < GetCell(x, y).GetDouble().Value)
+                    double? cellVal = GetCell(x, y).GetDouble();
+                    if (cellVal.HasValue && (!max.HasValue || max.Value < cellVal.Value))
                     {
-                        output = GetCell(x, y).GetDouble().Value;
+                        max = cellVal.Value;
                     }
                 }
             }
-            return output;
+            return max ?? double.NaN;
         }
 
         public BlockStructure Paste(Tuple<int, int> location, BlockStructure plane)
@@ -1763,28 +1759,32 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public BlockStructure RemoveBottomRows(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
+            if (Count < 0 || Count > this.GetBlockSizeY())
+                throw new ArgumentOutOfRangeException(nameof(Count));
             this.TableArray = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX(), this.GetBlockSizeY() - Count).TableArray;
             return this;
         }
 
         public BlockStructure RemoveLeftColumns(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(Count, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
+            if (Count < 0 || Count > this.GetBlockSizeX())
+                throw new ArgumentOutOfRangeException(nameof(Count));
             this.TableArray = this.SubBlock(new Tuple<int, int>(Count, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY()).TableArray;
             return this;
         }
 
         public BlockStructure RemoveRightColumns(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
+            if (Count < 0 || Count > this.GetBlockSizeX())
+                throw new ArgumentOutOfRangeException(nameof(Count));
             this.TableArray = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY()).TableArray;
             return this;
         }
 
         public BlockStructure RemoveTopRows(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, Count), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
+            if (Count < 0 || Count > this.GetBlockSizeY())
+                throw new ArgumentOutOfRangeException(nameof(Count));
             this.TableArray = this.SubBlock(new Tuple<int, int>(0, Count), this.GetBlockSizeX(), this.GetBlockSizeY() - Count).TableArray;
             return this;
         }
@@ -1829,7 +1829,7 @@ namespace TableDataProcessingTool.CSharpFiles
             {
                 Parallel.For(0, this.GetBlockSizeX(), LoopNumberX =>
                 {
-                    if (this.SetCell(CellStructureInput, LoopNumberX, LoopNumberY).Item1.Equals(false))
+                    if (this.SetCell(new CellStructure(CellStructureInput), LoopNumberX, LoopNumberY).Item1.Equals(false))
                     {
                         ReturnBool = false;
                     }
@@ -2666,6 +2666,10 @@ namespace TableDataProcessingTool.CSharpFiles
             }
 
             double TotalCells = this.GetBlockSizeX() * this.GetBlockSizeY();
+            if (TotalCells == 0)
+            {
+                return 1;
+            }
             double SameCellCount = 0;
 
             for (int LoopNumberY = 0; LoopNumberY < this.GetBlockSizeY(); LoopNumberY++)
@@ -2702,6 +2706,11 @@ namespace TableDataProcessingTool.CSharpFiles
                         TotalNotBlankCells = TotalNotBlankCells + 1;
                     }
                 }
+            }
+
+            if (TotalNotBlankCells == 0)
+            {
+                return 0;
             }
 
             double SameCellCount = 0;
@@ -2751,8 +2760,14 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public void ShowDataGridView(ref DataGridView DataGridViewInput)
         {
+            DataGridViewInput.ClearSelection();
+            DataGridViewInput.CurrentCell = null;
+            DataGridViewInput.Enabled = false;
+            DataGridViewInput.SuspendLayout();
+
             DataGridViewInput.Rows.Clear();
             DataGridViewInput.Columns.Clear();
+            DataGridViewInput.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
 
             //    Construct Columns
             DataGridViewInput.ColumnCount = this.GetBlockSizeX();
@@ -2761,7 +2776,7 @@ namespace TableDataProcessingTool.CSharpFiles
                 DataGridViewInput.Columns[ConstructColumns].Name = ConstructColumns.ToString();
             }
 
-            //    Update grids on UI (string)
+            //    Update grids on UI and apply colors sequentially on the UI thread
             for (uint LoopNumberY = 0; LoopNumberY < this.GetBlockSizeY(); LoopNumberY++)
             {
                 List<string> RowData = new List<string>();
@@ -2769,24 +2784,26 @@ namespace TableDataProcessingTool.CSharpFiles
                 {
                     RowData.Add(this.GetCell(LoopNumberX, LoopNumberY).GetString());
                 }
-                DataGridViewInput.Rows.Add(RowData.ToArray());
-            }
+                int rowIndex = DataGridViewInput.Rows.Add(RowData.ToArray());
 
-            var NewDataGridView = DataGridViewInput;
-            Parallel.For(0, this.GetBlockSizeY(), (LoopNumberY, StateY) =>
-            {
-                Parallel.For(0, this.GetBlockSizeX(), (LoopNumberX, StateX) =>
+                for (uint LoopNumberX = 0; LoopNumberX < this.GetBlockSizeX(); LoopNumberX++)
                 {
                     if (this.GetCell(LoopNumberX, LoopNumberY).IsBackGroundColorUsed())
                     {
-                        DataGridViewCell TargetCell = NewDataGridView.Rows[(int)LoopNumberY].Cells[(int)LoopNumberX];
                         XLColor xLColor = this.GetCell(LoopNumberX, LoopNumberY).GetBackGroundColor();
-                        TargetCell.Style.BackColor = System.Drawing.Color.FromArgb(
-                            xLColor.Color.ToArgb());
+                        System.Drawing.Color targetColor = System.Drawing.Color.FromArgb(xLColor.Color.ToArgb());
+                        if (targetColor.A < 255 || targetColor == System.Drawing.Color.Transparent)
+                        {
+                            targetColor = System.Drawing.Color.White;
+                        }
+                        DataGridViewInput.Rows[rowIndex].Cells[(int)LoopNumberX].Style.BackColor = targetColor;
+                        DataGridViewInput.Rows[rowIndex].Cells[(int)LoopNumberX].Style.ForeColor = ThemeManager.GetContrastingForeColor(targetColor);
                     }
-                });
-            });
-            DataGridViewInput = NewDataGridView;
+                }
+            }
+
+            DataGridViewInput.ResumeLayout();
+            DataGridViewInput.Enabled = true;
         }
 
         public List<BlockStructure> ToRowList()
@@ -2896,33 +2913,26 @@ namespace TableDataProcessingTool.CSharpFiles
         /// </returns>
         public Tuple<int, List<Tuple<uint, uint>>> Find(string TargetString)
         {
-            var TargetObjectLocation = new List<Tuple<uint, uint>>();
-            if(false)               //    Use serial method
+            var targetBag = new ConcurrentBag<Tuple<uint, uint>>();
+            int sizeY = this.GetBlockSizeY();
+            int sizeX = this.GetBlockSizeX();
+
+            Parallel.For(0, sizeY, LoopNumberY =>
             {
-                for (int LoopNumberY = 0; LoopNumberY < this.GetBlockSizeY(); LoopNumberY++)
+                for (uint LoopNumberX = 0; LoopNumberX < sizeX; LoopNumberX++)
                 {
-                    for (uint LoopNumberX = 0; LoopNumberX < this.GetBlockSizeX(); LoopNumberX++)
+                    if (this.GetCell(LoopNumberX, LoopNumberY).GetString().Equals(TargetString))
                     {
-                        if (this.GetCell(LoopNumberX, LoopNumberY).GetString().Equals(TargetString))
-                        {
-                            TargetObjectLocation.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
-                        }
+                        targetBag.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
                     }
                 }
-            }
-            else
-            {
-                Parallel.For(0, this.GetBlockSizeY(), (LoopNumberY, state) =>
-                {
-                    for (uint LoopNumberX = 0; LoopNumberX < this.GetBlockSizeX(); LoopNumberX++)
-                    {
-                        if (this.GetCell(LoopNumberX, LoopNumberY).GetString().Equals(TargetString))
-                        {
-                            TargetObjectLocation.Add(new Tuple<uint, uint>(LoopNumberX, (uint)LoopNumberY));
-                        }
-                    }
-                });
-            }
+            });
+
+            var TargetObjectLocation = targetBag
+                .OrderBy(loc => loc.Item2)
+                .ThenBy(loc => loc.Item1)
+                .ToList();
+
             return new Tuple<int, List<Tuple<uint, uint>>>(TargetObjectLocation.Count, TargetObjectLocation);
         }
 
@@ -2999,8 +3009,11 @@ namespace TableDataProcessingTool.CSharpFiles
         public override int GetHashCode()
         {
             //  Based on https://stackoverflow.com/a/61000527/6667035
-            byte[] encoded = System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(this.ToString()));
-            return BitConverter.ToInt32(encoded, 0);
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+            {
+                byte[] encoded = sha.ComputeHash(Encoding.UTF8.GetBytes(this.ToString()));
+                return BitConverter.ToInt32(encoded, 0);
+            }
         }
     }
 }
