@@ -345,11 +345,16 @@ namespace TableDataProcessingTool.CSharpFiles
         public override bool Equals(object obj)
         {
             CellStructure TargetCellStructure = obj as CellStructure;
-            if (this.GetString().Equals(TargetCellStructure.GetString()).Equals(false))
+            if (TargetCellStructure == null)
             {
                 return false;
             }
-            return true;
+            return string.Equals(this.GetString(), TargetCellStructure.GetString(), StringComparison.Ordinal);
+        }
+
+        public override int GetHashCode()
+        {
+            return StringComparer.Ordinal.GetHashCode(this.GetString() ?? string.Empty);
         }
 
     }
