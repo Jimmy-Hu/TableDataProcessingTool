@@ -21,10 +21,44 @@ namespace TableDataProcessingTool.CSharpFiles
         private bool UseBackGroundColor = false;
         private int BackGroundColorARGB;
 
-        private List<string> Labels;
+        private List<string> Labels = new List<string>();
+
+        public CellStructure()
+        {
+            this.StringData = "";
+            this.SplitResult = new List<CellStructure>();
+            this.Labels = new List<string>();
+        }
+
+        public CellStructure(CellStructure other)
+        {
+            if (other == null)
+            {
+                this.StringData = "";
+                this.SplitResult = new List<CellStructure>();
+                this.Labels = new List<string>();
+                return;
+            }
+            this.StringData = other.StringData ?? "";
+            this.dateTime = other.dateTime;
+            this.IntNumber = other.IntNumber;
+            this.BigIntegerNumber = other.BigIntegerNumber;
+            this.FloatNumber = other.FloatNumber;
+            this.DoubleNumber = other.DoubleNumber;
+            this.DecimalNumber = other.DecimalNumber;
+            this.SplitResult = other.SplitResult != null
+                ? other.SplitResult.Select(c => new CellStructure(c)).ToList()
+                : new List<CellStructure>();
+            this.UseBackGroundColor = other.UseBackGroundColor;
+            this.BackGroundColorARGB = other.BackGroundColorARGB;
+            this.Labels = other.Labels != null
+                ? new List<string>(other.Labels)
+                : new List<string>();
+        }
 
         public CellStructure(string InputString)
         {
+            InputString = InputString ?? "";
             this.StringData = InputString;
 
             //    Try to convert to DateTime structure
@@ -87,6 +121,7 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public CellStructure(string InputString, params char[] Separators)
         {
+            InputString = InputString ?? "";
             this.StringData = InputString;
             
             //    Try to convert to DateTime structure
@@ -157,6 +192,7 @@ namespace TableDataProcessingTool.CSharpFiles
         }
         public CellStructure(string InputString, string RegexPatternInput)
         {
+            InputString = InputString ?? "";
             string StringForProcessing = System.Text.RegularExpressions.Regex.Replace(InputString, RegexPatternInput, String.Empty);
 
             this.StringData = StringForProcessing;
@@ -207,7 +243,7 @@ namespace TableDataProcessingTool.CSharpFiles
                 this.DoubleNumber = null;
             }
             //    Try to convert to decimal number
-            if (decimal.TryParse(InputString, out decimal DecimalNumberParsingResult))
+            if (decimal.TryParse(StringForProcessing, out decimal DecimalNumberParsingResult))
             {
                 this.DecimalNumber = DecimalNumberParsingResult;
             }
@@ -310,15 +346,18 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public CellStructure RemoveLabel(string InputLabel)
         {
-            for (int LoopNumber = 0; LoopNumber < this.Labels.Count; LoopNumber++)
-            {
-                this.Labels.Remove(InputLabel);
-            }
+            this.Labels.RemoveAll(label => label == InputLabel);
             return this;
         }
 
         public CellStructure SetBackGroundColor(ClosedXML.Excel.XLColor NewBackGroundColor)
         {
+            if (NewBackGroundColor == ClosedXML.Excel.XLColor.NoColor)
+            {
+                this.UseBackGroundColor = false;
+                this.BackGroundColorARGB = 0;
+                return this;
+            }
             this.UseBackGroundColor = true;
             this.BackGroundColorARGB = NewBackGroundColor.Color.ToArgb();
             return this;
