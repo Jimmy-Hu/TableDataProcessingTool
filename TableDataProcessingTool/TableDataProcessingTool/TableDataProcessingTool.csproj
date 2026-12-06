@@ -220,6 +220,7 @@
     <Compile Include="CSharpFiles\Int128\Int128.cs" />
     <Compile Include="CSharpFiles\Protobuf\BaseClass\BaseClass.cs" />
     <Compile Include="CSharpFiles\SettingsItems\SettingsItems.cs" />
+    <Compile Include="CSharpFiles\ThemeManager\ThemeManager.cs" />
     <Compile Include="CSharpFiles\SheetFileStructure\SheetFileStructure.cs" />
     <Compile Include="CSharpFiles\SheetStructure\SheetStructure.cs" />
     <Compile Include="ExtendedComponents\ColorSelectorComboBox.cs">
