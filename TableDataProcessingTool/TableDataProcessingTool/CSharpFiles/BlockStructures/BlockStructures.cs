@@ -663,6 +663,20 @@ namespace TableDataProcessingTool.CSharpFiles
             return true;
         }
 
+        public override int GetHashCode()
+        {
+            int hash = 17;
+            if (this.BlockStructureList != null)
+            {
+                hash = hash * 31 + this.BlockStructureList.Count;
+                foreach (var block in this.BlockStructureList)
+                {
+                    hash = hash * 31 + (block != null ? block.GetHashCode() : 0);
+                }
+            }
+            return hash;
+        }
+
         public override string ToString()
         {
             StringBuilder OutputString = new StringBuilder();
