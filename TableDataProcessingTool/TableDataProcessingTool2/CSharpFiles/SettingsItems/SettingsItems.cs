@@ -9,7 +9,9 @@ namespace TableDataProcessingTool2.CSharpFiles
     public static class SettingsItems
     {
         public static Color backcolor = Color.White;
-        public static Bitmap backgroundImage = null;
-        public static Font font = null;
+        public static bool HasCustomBackColor = false;
+        public static bool IsDarkMode = false;
+        public static Bitmap? backgroundImage = null;
+        public static Font? font = null;
     }
 }
