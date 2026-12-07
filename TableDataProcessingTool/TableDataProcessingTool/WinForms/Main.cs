@@ -43,11 +43,12 @@ namespace TableDataProcessingTool
 
                 foreach (string fileName in SelectMultipleSheetsFile())
                 {
+                    string ext = System.IO.Path.GetExtension(fileName);
                     if (
                         (
-                            System.IO.Path.GetExtension(fileName).Equals(".xls") ||     //    Accept .xls file format
-                            System.IO.Path.GetExtension(fileName).Equals(".xlsx") ||    //    Accept .xlsx file format
-                            System.IO.Path.GetExtension(fileName).Equals(".sheets")     //    Accept .sheets file format
+                            ext.Equals(".xls", StringComparison.OrdinalIgnoreCase) ||     //    Accept .xls file format
+                            ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ||    //    Accept .xlsx file format
+                            ext.Equals(".sheets", StringComparison.OrdinalIgnoreCase)     //    Accept .sheets file format
                         ).Equals(false) ||
                         fileName.Contains("~$") ||
                         PreloadData.Count >= PreloadDataMaximunCount
@@ -56,12 +57,12 @@ namespace TableDataProcessingTool
                         continue;
                     }
 
-                    if (EnableReadingXLSFile.Equals(false) && System.IO.Path.GetExtension(fileName).Equals(".xls"))
+                    if (EnableReadingXLSFile.Equals(false) && ext.Equals(".xls", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
 
-                    if (EnableReadingXLSXFile.Equals(false) && System.IO.Path.GetExtension(fileName).Equals(".xlsx"))
+                    if (EnableReadingXLSXFile.Equals(false) && ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
