@@ -36,6 +36,7 @@
             this.label_selectedCellCount = new System.Windows.Forms.Label();
             this.label_cellSum = new System.Windows.Forms.Label();
             this.button_SelectedCellsInfo = new System.Windows.Forms.Button();
+            this.checkBox_DarkMode = new System.Windows.Forms.CheckBox();
             this.groupBox1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.dataGridView_Main)).BeginInit();
             this.SuspendLayout();
@@ -117,11 +118,23 @@
             this.button_SelectedCellsInfo.UseVisualStyleBackColor = true;
             this.button_SelectedCellsInfo.Click += new System.EventHandler(this.button_SelectedCellsInfo_Click);
             // 
+            // checkBox_DarkMode
+            // 
+            this.checkBox_DarkMode.AutoSize = true;
+            this.checkBox_DarkMode.Location = new System.Drawing.Point(1220, 48);
+            this.checkBox_DarkMode.Name = "checkBox_DarkMode";
+            this.checkBox_DarkMode.Size = new System.Drawing.Size(79, 17);
+            this.checkBox_DarkMode.TabIndex = 7;
+            this.checkBox_DarkMode.Text = "Dark Mode";
+            this.checkBox_DarkMode.UseVisualStyleBackColor = true;
+            this.checkBox_DarkMode.CheckedChanged += new System.EventHandler(this.checkBox_DarkMode_CheckedChanged);
+            // 
             // Main
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(1332, 686);
+            this.Controls.Add(this.checkBox_DarkMode);
             this.Controls.Add(this.button_SelectedCellsInfo);
             this.Controls.Add(this.label_cellSum);
             this.Controls.Add(this.label_selectedCellCount);
@@ -150,6 +163,7 @@
         private System.Windows.Forms.Label label_selectedCellCount;
         private System.Windows.Forms.Label label_cellSum;
         private System.Windows.Forms.Button button_SelectedCellsInfo;
+        private System.Windows.Forms.CheckBox checkBox_DarkMode;
     }
 }
 
