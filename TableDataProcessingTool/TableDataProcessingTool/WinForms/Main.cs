@@ -15,11 +15,12 @@ namespace TableDataProcessingTool
 {
     public partial class Main: Form
     {
-        private readonly bool IsDebugMode = false;
         private readonly List<CSharpFiles.SheetFileStructure> PreloadData = new List<SheetFileStructure>();
         private const int PreloadDataMaximunCount = 100;
         private TableDataProcessingTool.CSharpFiles.BlockStructure MainBlockStructure;
-        private string ActiveSheetName;
+        private string ActiveSheetName = string.Empty;
+        private ToolStripMenuItem titleItem_Theme_DarkMode;
+        private bool isSyncingTheme = false;
 
         public Main()
         {
@@ -71,11 +72,9 @@ namespace TableDataProcessingTool
                     //    Preload data
                     try
                     {
-                        System.Threading.Tasks.Task.Run(() =>
-                        {
-                            PreloadData.Add(new CSharpFiles.SheetFileStructure(fileName));
-                        }).Wait();
-
+                        var loadedSheetFile = System.Threading.Tasks.Task.Run(() =>
+                            new CSharpFiles.SheetFileStructure(fileName)).GetAwaiter().GetResult();
+                        PreloadData.Add(loadedSheetFile);
 
                         //    Add items to listBox
                         listBox_FileList.Items.Add(fileName);
@@ -118,16 +117,66 @@ namespace TableDataProcessingTool
                 settings.Show();
             });
 
+            var titleItem_Theme = new System.Windows.Forms.ToolStripMenuItem()
+            {
+                Name = "Theme",
+                Text = "Theme",
+            };
+            menuStrip1.Items.Add(titleItem_Theme);
+            titleItem_Theme_DarkMode = new System.Windows.Forms.ToolStripMenuItem()
+            {
+                Name = "DarkMode",
+                Text = "Dark Mode",
+                CheckOnClick = true,
+                Checked = ThemeManager.IsDarkMode
+            };
+            titleItem_Theme_DarkMode.Click += new EventHandler(delegate (Object o, EventArgs arg)
+            {
+                if (!isSyncingTheme && titleItem_Theme_DarkMode != null)
+                {
+                    ThemeManager.SetDarkMode(titleItem_Theme_DarkMode.Checked);
+                }
+            });
+            titleItem_Theme.DropDownItems.Add(titleItem_Theme_DarkMode);
+
             button_SelectedCellsInfo.Enabled = false;
             // Automatic arrange element size on window
             window_width = this.Width;
             window_height = this.Height;
             setTag(this);
+
+            ThemeManager.RegisterForm(this, SyncThemeControls);
+        }
+
+        private void SyncThemeControls(bool isDark)
+        {
+            isSyncingTheme = true;
+            try
+            {
+                checkBox_DarkMode.Checked = isDark;
+                if (titleItem_Theme_DarkMode != null)
+                {
+                    titleItem_Theme_DarkMode.Checked = isDark;
+                }
+            }
+            finally
+            {
+                isSyncingTheme = false;
+            }
+        }
+
+        private void checkBox_DarkMode_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!isSyncingTheme)
+            {
+                ThemeManager.SetDarkMode(checkBox_DarkMode.Checked);
+            }
         }
 
         public void ApplySettings()
         {
-            this.BackColor = SettingsItems.backcolor;
+            SettingsItems.HasCustomBackColor = true;
+            ThemeManager.ApplyTheme(this);
             if (SettingsItems.backgroundImage != null)
             {
                 this.BackgroundImage = SettingsItems.backgroundImage;
@@ -141,12 +190,13 @@ namespace TableDataProcessingTool
 
         private string[] SelectMultipleSheetsFile()
         {
-            OpenFileDialog openFileDialog1 = new OpenFileDialog();
-            openFileDialog1.Title = "Browse Input File";
-            openFileDialog1.Filter = "sheets files (*.sheets)|*.sheets";
-            openFileDialog1.Multiselect = true;
-            openFileDialog1.ShowDialog();
-            return openFileDialog1.FileNames;
+            using (OpenFileDialog openFileDialog1 = new OpenFileDialog())
+            {
+                openFileDialog1.Title = "Browse Input File";
+                openFileDialog1.Filter = "sheets files (*.sheets)|*.sheets";
+                openFileDialog1.Multiselect = true;
+                return openFileDialog1.ShowDialog() == DialogResult.OK ? openFileDialog1.FileNames : Array.Empty<string>();
+            }
         }
 
         #region -- Automatic arrange element size on window --
@@ -166,14 +216,14 @@ namespace TableDataProcessingTool
         {
             foreach (System.Windows.Forms.Control con in cons.Controls)
             {
-                if (con.Tag != null)
+                if (con.Tag is string tagString)
                 {
-                    string[] mytag = con.Tag.ToString().Split(new char[] { ';' });
+                    string[] mytag = tagString.Split(new char[] { ';' });
                     con.Width = Convert.ToInt32(System.Convert.ToSingle(mytag[0]) * new_window_width_ratio);  // width
                     con.Height = Convert.ToInt32(System.Convert.ToSingle(mytag[1]) * new_window_height_ratio);  // height
                     con.Left = Convert.ToInt32(System.Convert.ToSingle(mytag[2]) * new_window_width_ratio);  // left
                     con.Top = Convert.ToInt32(System.Convert.ToSingle(mytag[3]) * new_window_height_ratio);  // top
-                    Single new_font_size = System.Convert.ToSingle(mytag[4]) * new_window_height_ratio;  // font size
+                    Single new_font_size = Math.Max(1.0f, System.Convert.ToSingle(mytag[4]) * new_window_height_ratio);  // font size
                     con.Font = new Font(con.Font.Name, new_font_size, con.Font.Style, con.Font.Unit);
                     if (con.Controls.Count > 0) setControls(new_window_width_ratio, new_window_height_ratio, con);
                 }
@@ -183,6 +233,10 @@ namespace TableDataProcessingTool
         //  Form_Resize method implementation 
         private void Form_Resize(object sender, EventArgs e)
         {
+            if (this.WindowState == FormWindowState.Minimized || window_width <= 0 || window_height <= 0 || this.Width <= 0 || this.Height <= 0)
+            {
+                return;
+            }
             setControls((this.Width) / window_width, (this.Height) / window_height, this);
         }
 
@@ -190,7 +244,9 @@ namespace TableDataProcessingTool
 
         private void listBox_FileList_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (String.IsNullOrEmpty(listBox_FileList.GetItemText(listBox_FileList.SelectedItem)))
+            if (listBox_FileList.SelectedIndex < 0 ||
+                listBox_FileList.SelectedIndex >= this.PreloadData.Count ||
+                String.IsNullOrEmpty(listBox_FileList.GetItemText(listBox_FileList.SelectedItem)))
             {
                 return;
             }
@@ -199,14 +255,33 @@ namespace TableDataProcessingTool
             {
                 this.SheetSelectorComboBox.Items.Add(EachSheet.GetSheetName());
             }
-            this.SheetSelectorComboBox.Text = this.PreloadData[listBox_FileList.SelectedIndex].GetSheetStructure(0).GetSheetName();
-            this.ActiveSheetName = listBox_FileList.GetItemText(listBox_FileList.SelectedItem);
-            button_SelectedCellsInfo.Enabled = true;
+            this.ActiveSheetName = listBox_FileList.GetItemText(listBox_FileList.SelectedItem) ?? string.Empty;
+            if (this.SheetSelectorComboBox.Items.Count > 0)
+            {
+                this.SheetSelectorComboBox.SelectedIndex = 0;
+                button_SelectedCellsInfo.Enabled = true;
+            }
+            else
+            {
+                this.MainBlockStructure = null;
+                this.dataGridView_Main.Rows.Clear();
+                this.dataGridView_Main.Columns.Clear();
+                button_SelectedCellsInfo.Enabled = false;
+            }
         }
 
         private void SheetSelectorComboBox_SelectedIndexChanged(object sender, EventArgs e)
         {
-            this.MainBlockStructure = this.PreloadData[listBox_FileList.SelectedIndex].GetSheetStructureByName(this.SheetSelectorComboBox.Text).GetBlockStructure();
+            if (listBox_FileList.SelectedIndex < 0 || listBox_FileList.SelectedIndex >= this.PreloadData.Count)
+            {
+                return;
+            }
+            var selectedSheet = this.PreloadData[listBox_FileList.SelectedIndex].GetSheetStructureByName(this.SheetSelectorComboBox.Text);
+            if (selectedSheet == null)
+            {
+                return;
+            }
+            this.MainBlockStructure = selectedSheet.GetBlockStructure();
             this.MainBlockStructure.ShowDataGridView(ref this.dataGridView_Main);
         }
 
@@ -214,11 +289,21 @@ namespace TableDataProcessingTool
         {
             label_selectedCellCount.Text = dataGridView.SelectedCells.Count.ToString() + " cell selected";
             decimal sum = 0;
-            foreach (DataGridViewCell cell in dataGridView.SelectedCells)
+            if (MainBlockStructure != null)
             {
-                if (MainBlockStructure.GetCell(cell.ColumnIndex, cell.RowIndex).GetDecimal().HasValue)
+                int sizeX = MainBlockStructure.GetBlockSizeX();
+                int sizeY = MainBlockStructure.GetBlockSizeY();
+                foreach (DataGridViewCell cell in dataGridView.SelectedCells)
                 {
-                    sum += MainBlockStructure.GetCell(cell.ColumnIndex, cell.RowIndex).GetDecimal().Value;
+                    if (cell.ColumnIndex >= 0 && cell.ColumnIndex < sizeX &&
+                        cell.RowIndex >= 0 && cell.RowIndex < sizeY)
+                    {
+                        decimal? cellDecimal = MainBlockStructure.GetCell(cell.ColumnIndex, cell.RowIndex).GetDecimal();
+                        if (cellDecimal.HasValue)
+                        {
+                            sum += cellDecimal.Value;
+                        }
+                    }
                 }
             }
             label_cellSum.Text = "Sum: " + sum.ToString();
