@@ -21,11 +21,11 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public SheetFileStructure(string FilenameInput)
         {
-            if (System.IO.Path.GetExtension(FilenameInput).Equals(".sheets"))
+            if (System.IO.Path.GetExtension(FilenameInput).Equals(".sheets", StringComparison.OrdinalIgnoreCase))
             {
                 var LoadedData = ReadFromBinaryFile<Tuple<string, List<SheetStructure>>>(FilenameInput);
                 this.Filename = LoadedData.Item1;
-                this.SheetStructures = LoadedData.Item2;
+                this.SheetStructures = LoadedData.Item2 ?? new List<SheetStructure>();
                 return;
             }
             
@@ -34,64 +34,139 @@ namespace TableDataProcessingTool.CSharpFiles
             if (File.Exists(this.Filename))                        //    File is existed
             {
                 var TabelReadFromFile = ReadXLSXFile(this.Filename);
-                for (int LoopNumberForTableCount = 0; LoopNumberForTableCount < TabelReadFromFile.Tables.Count; LoopNumberForTableCount++)
-                {
-                    var NewSheetStructure = TableToSheetStructure((uint)LoopNumberForTableCount, TabelReadFromFile.Tables[LoopNumberForTableCount].TableName, TabelReadFromFile.Tables[LoopNumberForTableCount]);
+                string ext = System.IO.Path.GetExtension(FilenameInput);
+                bool isModernExcel = ext.Equals(".xlsx", StringComparison.OrdinalIgnoreCase) ||
+                                     ext.Equals(".xlsm", StringComparison.OrdinalIgnoreCase);
+                bool isLegacyExcel = ext.Equals(".xls", StringComparison.OrdinalIgnoreCase);
 
+                XLWorkbook styleWorkbook = null;
+                Microsoft.Office.Interop.Excel.Application excelApp = null;
+                Microsoft.Office.Interop.Excel.Workbook excelWorkbook = null;
+                try
+                {
                     #if _WINDOWS
-                    //    Read attributes of each cell
-                    FileInfo InputFileInfo = new FileInfo(FilenameInput);
-                    if (InputFileInfo.Extension.Equals(".xlsx") ||
-                        InputFileInfo.Extension.Equals(".xlsm") ||
-                        InputFileInfo.Extension.Equals(".xls"))
+                    if (isModernExcel)
                     {
-                        TableDataProcessingTool.CSharpFiles.BlockStructure NewBlockStructure =
-                            NewSheetStructure.GetBlockStructure();
-                        
-                        //    Start a Excel application
-                        Microsoft.Office.Interop.Excel.Application ExcelApp = new Microsoft.Office.Interop.Excel.Application();
+                        styleWorkbook = new XLWorkbook(FilenameInput);
+                    }
+                    else if (isLegacyExcel && TabelReadFromFile.Tables.Count > 0)
+                    {
                         try
                         {
-                            var ExcelWorkbook = ExcelApp.Workbooks.Open(
-                            //System.Environment.CurrentDirectory + FilenameInput
-                            FilenameInput
-                            );
-                            Parallel.For(0, NewBlockStructure.GetBlockSizeX(), (LoopNumberX, StateX) =>
+                            excelApp = new Microsoft.Office.Interop.Excel.Application();
+                            excelWorkbook = excelApp.Workbooks.Open(Path.GetFullPath(FilenameInput), ReadOnly: true);
+                        }
+                        catch
+                        {
+                            excelWorkbook = null;
+                        }
+                    }
+                    #endif
+
+                    for (int LoopNumberForTableCount = 0; LoopNumberForTableCount < TabelReadFromFile.Tables.Count; LoopNumberForTableCount++)
+                    {
+                        var NewSheetStructure = TableToSheetStructure((uint)LoopNumberForTableCount, TabelReadFromFile.Tables[LoopNumberForTableCount].TableName, TabelReadFromFile.Tables[LoopNumberForTableCount]);
+
+                        #if _WINDOWS
+                        if (styleWorkbook != null && styleWorkbook.TryGetWorksheet(NewSheetStructure.GetSheetName(), out var xlSheet))
+                        {
+                            TableDataProcessingTool.CSharpFiles.BlockStructure NewBlockStructure = NewSheetStructure.GetBlockStructure();
+                            int sizeX = NewBlockStructure.GetBlockSizeX();
+                            int sizeY = NewBlockStructure.GetBlockSizeY();
+                            for (int x = 0; x < sizeX; x++)
                             {
-                                Parallel.For(0, NewBlockStructure.GetBlockSizeY(), (LoopNumberY, StateY) =>
+                                for (int y = 0; y < sizeY; y++)
                                 {
-                                    System.Drawing.Color SystemDrawingColor =
-                                        GetBackgroundColor(ExcelWorkbook, NewSheetStructure.GetSheetName(), (uint)LoopNumberX, (uint)LoopNumberY);
-                                    NewBlockStructure.GetCell(LoopNumberX, LoopNumberY).SetBackGroundColor(XLColor.FromArgb(
-                                        SystemDrawingColor.A, SystemDrawingColor.R, SystemDrawingColor.G, SystemDrawingColor.B));
-                                });
-                            });
-                            /*
+                                    try
+                                    {
+                                        var fill = xlSheet.Cell(y + 1, x + 1).Style.Fill;
+                                        if (fill.PatternType == XLFillPatternValues.None)
+                                        {
+                                            continue;
+                                        }
+                                        var xlColor = fill.BackgroundColor;
+                                        if (xlColor != XLColor.NoColor && TryResolveXLColor(styleWorkbook, xlColor, out System.Drawing.Color sysColor))
+                                        {
+                                            NewBlockStructure.GetCell(x, y).SetBackGroundColor(
+                                                XLColor.FromArgb(sysColor.A, sysColor.R, sysColor.G, sysColor.B));
+                                        }
+                                    }
+                                    catch
+                                    {
+                                    }
+                                }
+                            }
+                            NewSheetStructure.SetBlockStructure(NewBlockStructure);
+                        }
+                        else if (excelWorkbook != null)
+                        {
+                            TableDataProcessingTool.CSharpFiles.BlockStructure NewBlockStructure = NewSheetStructure.GetBlockStructure();
                             for (int LoopNumberX = 0; LoopNumberX < NewBlockStructure.GetBlockSizeX(); LoopNumberX++)
                             {
                                 for (int LoopNumberY = 0; LoopNumberY < NewBlockStructure.GetBlockSizeY(); LoopNumberY++)
                                 {
                                     System.Drawing.Color SystemDrawingColor =
-                                        GetBackgroundColor(ExcelWorkbook, NewSheetStructure.GetSheetName(), (uint)LoopNumberX, (uint)LoopNumberY);
-                                    NewBlockStructure.GetCell(LoopNumberX, LoopNumberY).SetBackGroundColor(XLColor.FromArgb(
-                                        SystemDrawingColor.A, SystemDrawingColor.R, SystemDrawingColor.G, SystemDrawingColor.B));
+                                        GetBackgroundColor(excelWorkbook, NewSheetStructure.GetSheetName(), (uint)LoopNumberX, (uint)LoopNumberY);
+                                    if (SystemDrawingColor != System.Drawing.Color.Transparent && !SystemDrawingColor.IsEmpty)
+                                    {
+                                        NewBlockStructure.GetCell(LoopNumberX, LoopNumberY).SetBackGroundColor(XLColor.FromArgb(
+                                            SystemDrawingColor.A, SystemDrawingColor.R, SystemDrawingColor.G, SystemDrawingColor.B));
+                                    }
                                 }
                             }
-                            */
-
                             NewSheetStructure.SetBlockStructure(NewBlockStructure);
-                            ExcelWorkbook.Close(false);
-                            KillExcelApplication();
                         }
-                        catch (Exception)
-                        {
-                            MessageBox.Show("Excel program error!");
-                        }
-                        
+                        #endif
+                        this.SheetStructures.Add(NewSheetStructure);
                     }
-                    #endif
-                    this.SheetStructures.Add(NewSheetStructure);
                 }
+                finally
+                {
+                    if (styleWorkbook != null)
+                    {
+                        styleWorkbook.Dispose();
+                    }
+                    if (excelWorkbook != null)
+                    {
+                        try { excelWorkbook.Close(false); } catch { }
+                    }
+                    if (excelApp != null)
+                    {
+                        try { excelApp.Quit(); } catch { }
+                    }
+                }
+            }
+        }
+
+        private static bool TryResolveXLColor(XLWorkbook workbook, XLColor xlColor, out System.Drawing.Color resolvedColor)
+        {
+            resolvedColor = System.Drawing.Color.Empty;
+            if (xlColor == XLColor.NoColor)
+            {
+                return false;
+            }
+            switch (xlColor.ColorType)
+            {
+                case XLColorType.Color:
+                    resolvedColor = xlColor.Color;
+                    return true;
+                case XLColorType.Theme:
+                    var themeColor = workbook.Theme.ResolveThemeColor(xlColor.ThemeColor);
+                    if (themeColor.ColorType == XLColorType.Color)
+                    {
+                        resolvedColor = themeColor.Color;
+                        return true;
+                    }
+                    return false;
+                case XLColorType.Indexed:
+                    if (xlColor.Indexed >= 0 && xlColor.Indexed < 64)
+                    {
+                        resolvedColor = xlColor.Color;
+                        return true;
+                    }
+                    return false;
+                default:
+                    return false;
             }
         }
 
@@ -167,6 +242,7 @@ namespace TableDataProcessingTool.CSharpFiles
                     if (reader == null)
                     {
                         Console.WriteLine("Unknown file type：" + extension);
+                        return new System.Data.DataSet();
                     }
 
                     Console.WriteLine(" => Generating Result...");
@@ -185,10 +261,8 @@ namespace TableDataProcessingTool.CSharpFiles
                         });
 
                         return ds;
-
                     }
                 }
-                Console.WriteLine("Process finished...");
             }
             else
             {
@@ -219,8 +293,13 @@ namespace TableDataProcessingTool.CSharpFiles
             try
             {
                 Microsoft.Office.Interop.Excel.Worksheet ExcelWorksheet = WorkbookObject.Worksheets[SheetName];
+                var interior = ExcelWorksheet.Cells[LocationY + 1, LocationX + 1].Interior;
+                if (System.Convert.ToInt32(interior.ColorIndex) == -4142) // xlColorIndexNone
+                {
+                    return System.Drawing.Color.Transparent;
+                }
                 return System.Drawing.ColorTranslator.FromOle(
-                    System.Convert.ToInt32(ExcelWorksheet.Cells[LocationY + 1, LocationX + 1].Interior.Color)
+                    System.Convert.ToInt32(interior.Color)
                     );
             }
             catch (Exception)
@@ -252,19 +331,8 @@ namespace TableDataProcessingTool.CSharpFiles
 
         private SheetStructure TableToSheetStructure(uint SheetIndexInput, string SheetNameInput, System.Data.DataTable DataTableInput)
         {
-            uint ColumnSize = 0;
             uint RowSize = (uint)DataTableInput.Rows.Count;
-
-            foreach (System.Data.DataRow row in DataTableInput.Rows)//y
-            {
-                foreach (System.Data.DataColumn col in DataTableInput.Columns)//x
-                {
-                    if (ColumnSize < DataTableInput.Columns.Count)
-                    {
-                        ColumnSize = (uint)DataTableInput.Columns.Count;
-                    }
-                }
-            }
+            uint ColumnSize = RowSize > 0 ? (uint)DataTableInput.Columns.Count : 0u;
 
             var BlockStructureObject = new BlockStructure(ColumnSize, RowSize);
             uint LoopNumberY = 0;
@@ -273,7 +341,7 @@ namespace TableDataProcessingTool.CSharpFiles
                 uint LoopNumberX = 0;
                 foreach (System.Data.DataColumn col in DataTableInput.Columns)//x
                 {
-                    BlockStructureObject = BlockStructureObject.SetCell(new CellStructure(row[col.ColumnName].ToString()), LoopNumberX, LoopNumberY).Item2;
+                    BlockStructureObject = BlockStructureObject.SetCell(new CellStructure(row[col]?.ToString() ?? ""), LoopNumberX, LoopNumberY).Item2;
                     LoopNumberX = LoopNumberX + 1;
                 }
                 LoopNumberY = LoopNumberY + 1;
@@ -284,7 +352,7 @@ namespace TableDataProcessingTool.CSharpFiles
 
         public SheetStructure GetSheetStructure(int Index)
         {
-            if (Index < this.SheetStructures.Count)
+            if (Index >= 0 && Index < this.SheetStructures.Count)
             {
                 return this.SheetStructures[Index];
             }
