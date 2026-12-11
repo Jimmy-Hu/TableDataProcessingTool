@@ -57,9 +57,12 @@ namespace TableDataProcessingTool2.CSharpFiles
             return this.BlockStructureList.Count;
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            BlockStructures InputBlockStructures = obj as BlockStructures;
+            if (obj is not BlockStructures InputBlockStructures)
+            {
+                return false;
+            }
             if (InputBlockStructures.Size().Equals(this.Size()).Equals(false))
             {
                 return false;
@@ -74,6 +77,17 @@ namespace TableDataProcessingTool2.CSharpFiles
             return true;
         }
 
+        public override int GetHashCode()
+        {
+            HashCode hash = new HashCode();
+            hash.Add(this.BlockStructureList.Count);
+            foreach (var block in this.BlockStructureList)
+            {
+                hash.Add(block);
+            }
+            return hash.ToHashCode();
+        }
+
         public override string ToString()
         {
             StringBuilder OutputString = new StringBuilder();
@@ -85,7 +99,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             return OutputString.ToString();
         }
 
-        public BlockStructure this[int Index]
+        public BlockStructure? this[int Index]
         {
             //    The get accessor
             get
@@ -104,7 +118,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             //    The set accessor
             set
             {
-                if (Index >= 0 && Index <= this.BlockStructureList.Count - 1)
+                if (value != null && Index >= 0 && Index <= this.BlockStructureList.Count - 1)
                 {
                     this.BlockStructureList[Index] = value;
                 }
