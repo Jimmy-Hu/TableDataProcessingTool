@@ -28,19 +28,34 @@ namespace TableDataProcessingTool.ExtendedComponents
             SelectedIndex = FindStringExact("SeaShell");
         }
 
+        protected override void OnSelectedIndexChanged(EventArgs e)
+        {
+            base.OnSelectedIndexChanged(e);
+            if (SelectedItem is string selectedName && !string.IsNullOrEmpty(selectedName))
+            {
+                SelectedColor = Color.FromName(selectedName);
+            }
+        }
+
         protected override void OnDrawItem(DrawItemEventArgs e)
         {
+            if (e.Index < 0 || e.Index >= Items.Count)
+            {
+                base.OnDrawItem(e);
+                return;
+            }
+
             // Background color is too dark
             const float BrightnessThreshold = 0.3F;
 
             // Get the item text
-            string text = (string)Items[e.Index];
+            string text = Items[e.Index]?.ToString() ?? string.Empty;
 
-            // Convert it to the color
-            SelectedColor = Color.FromName(text);
+            // Convert it to the color without mutating SelectedColor for non-selected dropdown items
+            Color itemColor = Color.FromName(text);
 
             // Draw the background
-            using (Brush brush = new SolidBrush(SelectedColor))
+            using (Brush brush = new SolidBrush(itemColor))
             {
                 e.Graphics.FillRectangle(brush, new Rectangle(e.Bounds.X, e.Bounds.Y, e.Bounds.Width, e.Bounds.Height));
             }
@@ -49,7 +64,7 @@ namespace TableDataProcessingTool.ExtendedComponents
             e.Graphics.DrawString(
                 text,
                 Font,
-                SelectedColor.GetBrightness() < BrightnessThreshold ? Brushes.White : Brushes.Black,
+                itemColor.GetBrightness() < BrightnessThreshold ? Brushes.White : Brushes.Black,
                 e.Bounds.X,
                 e.Bounds.Y,
                 StringFormat.GenericDefault);
