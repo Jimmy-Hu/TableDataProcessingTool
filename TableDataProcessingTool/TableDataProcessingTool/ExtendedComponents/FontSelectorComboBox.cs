@@ -19,16 +19,28 @@ namespace TableDataProcessingTool.ExtendedComponents
             // Reference: https://stackoverflow.com/a/4667601/6667035
             DrawMode = DrawMode.OwnerDrawFixed;
 
-            // Get the installed font families.
-            InstalledFontCollection installedFontCollection = new InstalledFontCollection();
+            Items.Clear();
 
-            // Add the font families to the ComboBox.
-            foreach (FontFamily fontFamily in installedFontCollection.Families)
+            // Get the installed font families.
+            using (InstalledFontCollection installedFontCollection = new InstalledFontCollection())
             {
-                Items.Add(fontFamily.Name);
+                // Add the font families to the ComboBox.
+                foreach (FontFamily fontFamily in installedFontCollection.Families)
+                {
+                    Items.Add(fontFamily.Name);
+                }
             }
-            
-            SelectedIndex = FindStringExact("Calibri");
+
+            int calibriIndex = FindStringExact("Calibri");
+            if (calibriIndex >= 0)
+            {
+                SelectedIndex = calibriIndex;
+            }
+            else if (Items.Count > 0)
+            {
+                SelectedIndex = 0;
+            }
+            DrawItem -= DrawThisItem;
             DrawItem += DrawThisItem;
         }
 
@@ -38,19 +50,62 @@ namespace TableDataProcessingTool.ExtendedComponents
             base.Dispose(disposing);
         }
 
+        public static Font CreateSafeFont(string familyName, float emSize)
+        {
+            float safeSize = Math.Max(1.0f, emSize);
+            try
+            {
+                using (FontFamily family = new FontFamily(familyName))
+                {
+                    FontStyle[] candidateStyles = new FontStyle[]
+                    {
+                        FontStyle.Regular,
+                        FontStyle.Bold,
+                        FontStyle.Italic,
+                        FontStyle.Underline,
+                        FontStyle.Strikeout
+                    };
+                    foreach (FontStyle style in candidateStyles)
+                    {
+                        if (family.IsStyleAvailable(style))
+                        {
+                            return new Font(family, safeSize, style);
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return new Font(SystemFonts.DefaultFont.FontFamily, safeSize, FontStyle.Regular);
+        }
+
         private void DrawThisItem(object sender, DrawItemEventArgs e)
         {
+            ComboBox comboBox = sender as ComboBox;
+            if (comboBox == null || e.Index < 0 || e.Index >= comboBox.Items.Count)
+            {
+                return;
+            }
+
+            e.DrawBackground();
+
             // Get the item text
-            string text = ((ComboBox)sender).Items[e.Index].ToString();
+            string text = comboBox.Items[e.Index]?.ToString() ?? string.Empty;
 
             // Draw the text
-            e.Graphics.DrawString(
-                text,
-                new Font(text, 14.0f, FontStyle.Regular),
-                Brushes.Black, // Background color is too dark
-                e.Bounds.X,
-                e.Bounds.Y,
-                StringFormat.GenericDefault);
+            using (Font itemFont = CreateSafeFont(text, 14.0f))
+            using (Brush textBrush = new SolidBrush(e.ForeColor))
+            {
+                e.Graphics.DrawString(
+                    text,
+                    itemFont,
+                    textBrush,
+                    e.Bounds.X,
+                    e.Bounds.Y,
+                    StringFormat.GenericDefault);
+            }
+            e.DrawFocusRectangle();
         }
     }
 }
