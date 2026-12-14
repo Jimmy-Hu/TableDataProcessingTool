@@ -32,11 +32,13 @@
             label_cellSum = new Label();
             label_cellMin = new Label();
             label_cellMax = new Label();
+            checkBox_DarkMode = new CheckBox();
             groupBox_Main.SuspendLayout();
             SuspendLayout();
             // 
             // groupBox_Main
             // 
+            groupBox_Main.Controls.Add(checkBox_DarkMode);
             groupBox_Main.Controls.Add(label_cellMax);
             groupBox_Main.Controls.Add(label_cellMin);
             groupBox_Main.Controls.Add(label_cellSum);
@@ -75,6 +77,17 @@
             label_cellMax.TabIndex = 2;
             label_cellMax.Text = "label_cellMax";
             // 
+            // checkBox_DarkMode
+            // 
+            checkBox_DarkMode.AutoSize = true;
+            checkBox_DarkMode.Location = new Point(630, 23);
+            checkBox_DarkMode.Name = "checkBox_DarkMode";
+            checkBox_DarkMode.Size = new Size(118, 24);
+            checkBox_DarkMode.TabIndex = 3;
+            checkBox_DarkMode.Text = "Dark Mode";
+            checkBox_DarkMode.UseVisualStyleBackColor = true;
+            checkBox_DarkMode.CheckedChanged += checkBox_DarkMode_CheckedChanged;
+            // 
             // SelectedCellsInfo
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -95,5 +108,6 @@
         private Label label_cellSum;
         private Label label_cellMin;
         private Label label_cellMax;
+        private CheckBox checkBox_DarkMode;
     }
 }
