@@ -12,7 +12,7 @@ namespace TableDataProcessingTool2.CSharpFiles
     public class CellStructure : BaseClass
     {
         [ProtoMember(1)]
-        private string StringData;
+        private string StringData = "";
         [ProtoMember(2)]
         private DateTime? dateTime;
         [ProtoMember(3)]
@@ -24,14 +24,14 @@ namespace TableDataProcessingTool2.CSharpFiles
         [ProtoMember(6)]
         private decimal? DecimalNumber;
         [ProtoMember(7)]
-        private List<CellStructure> SplitResult;
+        private List<CellStructure> SplitResult = new List<CellStructure>();
         [ProtoMember(8)]
         private bool UseBackGroundColor = false;
         [ProtoMember(9)]
         private int BackGroundColorARGB;
 
         [ProtoMember(10)]
-        private List<string> Labels;
+        private List<string> Labels = new List<string>();
 
         public CellStructure()
         {
