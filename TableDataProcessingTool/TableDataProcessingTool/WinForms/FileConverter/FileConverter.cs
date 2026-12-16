@@ -14,20 +14,48 @@ namespace TableDataProcessingTool
     {
         private bool SingleSelectionMode = false;
         private BackgroundWorker backgroundWorker = new BackgroundWorker();
+        private bool isSyncingTheme = false;
 
         public FileConverter()
         {
             InitializeComponent();
+            backgroundWorker.WorkerReportsProgress = true;
+            backgroundWorker.WorkerSupportsCancellation = true;
             backgroundWorker.DoWork += backgroundWorker_DoWork;
             backgroundWorker.ProgressChanged += backgroundWorker_ProgressChanged;
             backgroundWorker.RunWorkerCompleted += backgroundWorker_RunWorkerCompleted;
+
+            CSharpFiles.ThemeManager.RegisterForm(this, isDark =>
+            {
+                isSyncingTheme = true;
+                try
+                {
+                    DarkModeCheckBox.Checked = isDark;
+                }
+                finally
+                {
+                    isSyncingTheme = false;
+                }
+            });
+        }
+
+        private void DarkModeCheckBox_CheckedChanged(object sender, EventArgs e)
+        {
+            if (!isSyncingTheme)
+            {
+                CSharpFiles.ThemeManager.SetDarkMode(DarkModeCheckBox.Checked);
+            }
         }
 
         private void BrowseFileButton_Click(object sender, EventArgs e)
         {
             if (SingleSelectionMode == true)
             {
-                textBox1.Text = SelectXLSXFile();
+                string selected = SelectXLSXFile();
+                if (!string.IsNullOrEmpty(selected))
+                {
+                    textBox1.Text = selected;
+                }
             }
             else
             {
@@ -40,105 +68,98 @@ namespace TableDataProcessingTool
 
         private string SelectXLSXFile()
         {
-            OpenFileDialog openFileDialog1 = new OpenFileDialog();
-            openFileDialog1.Title = "Browse Input File";
-            openFileDialog1.Filter = "xls files (*.xls)|*.xls|xlsx files (*.xlsx*)|*.xlsx*";
-            openFileDialog1.ShowDialog();
-            return openFileDialog1.FileName;
+            using (OpenFileDialog openFileDialog1 = new OpenFileDialog())
+            {
+                openFileDialog1.Title = "Browse Input File";
+                openFileDialog1.Filter = "xls files (*.xls)|*.xls|xlsx files (*.xlsx*)|*.xlsx*";
+                return openFileDialog1.ShowDialog() == DialogResult.OK ? openFileDialog1.FileName : string.Empty;
+            }
         }
 
         private string[] SelectMutipleXLSXFile()
         {
-            OpenFileDialog openFileDialog1 = new OpenFileDialog();
-            openFileDialog1.Title = "Browse Input File";
-            List<string> FilterContents = new List<string>();
-            FilterContents.Add("csv");
-            FilterContents.Add("xls");
-            FilterContents.Add("xlsx");
-            FilterContents.Add("xlsm");
-            string FilterString = "";
-            foreach (var EachFilterContents in FilterContents)
+            using (OpenFileDialog openFileDialog1 = new OpenFileDialog())
             {
-                FilterString += EachFilterContents + " files (*." + EachFilterContents + ")|*." + EachFilterContents + "|";
+                openFileDialog1.Title = "Browse Input File";
+                List<string> FilterContents = new List<string> { "csv", "xls", "xlsx", "xlsm" };
+                string FilterString = string.Join("|", FilterContents.Select(ext => ext + " files (*." + ext + ")|*." + ext));
+                openFileDialog1.Filter = FilterString;
+                openFileDialog1.Multiselect = true;
+                return openFileDialog1.ShowDialog() == DialogResult.OK ? openFileDialog1.FileNames : Array.Empty<string>();
             }
-            FilterString = FilterString.Substring(0, FilterString.Length - 1);
-            openFileDialog1.Filter = FilterString;
-            openFileDialog1.Multiselect = true;
-            openFileDialog1.ShowDialog();
-            return openFileDialog1.FileNames;
         }
 
         private void ConvertButton_Click(object sender, EventArgs e)
         {
-            if (String.IsNullOrEmpty(textBox1.Text) == true)                    //    Without selecting file
+            if (backgroundWorker.IsBusy)
+            {
+                backgroundWorker.CancelAsync();
+                ConvertButton.Enabled = false;
+                ConvertButton.Text = "Cancelling...";
+                return;
+            }
+
+            if (String.IsNullOrWhiteSpace(textBox1.Text))                    //    Without selecting file
             {
                 MessageBox.Show("Please select file!");
                 return;
             }
-            UpdateUIComponents(ConvertButton, BrowseFileButton, textBox1);
 
+            List<string> validFiles = textBox1.Text
+                .Split(',')
+                .Select(item => item.Trim().Trim('"'))
+                .Where(item => !string.IsNullOrWhiteSpace(item))
+                .ToList();
+
+            if (validFiles.Count == 0)
+            {
+                MessageBox.Show("Please select file!");
+                return;
+            }
+
+            var jobs = new List<Tuple<string, string>>();
             if (checkBox1.Checked)
             {
-                List<string> SplitByCommon = textBox1.Text.Split(',').ToList();
-                List<string> FilenameList = new List<string>();
-
-                foreach (var item in SplitByCommon)
+                foreach (var eachFilename in validFiles)
                 {
-                    if (string.IsNullOrEmpty(item))
+                    string outputFolder = new System.IO.FileInfo(eachFilename).DirectoryName;
+                    if (!string.IsNullOrEmpty(outputFolder))
                     {
-                        continue;
+                        jobs.Add(new Tuple<string, string>(outputFolder, eachFilename));
                     }
-                    FilenameList.Add(item);
                 }
-                List<string> OutputFoldersList = new List<string>();
-                foreach (var eachFilename in FilenameList)
-                {
-                    //MessageBox.Show(new System.IO.FileInfo(eachFilename.Replace("\"", "")).DirectoryName);
-                    OutputFoldersList.Add(new System.IO.FileInfo(eachFilename.Replace("\"", "")).DirectoryName);
-                }
-                //    Setup: Config progressbar
-                this.progressBar1.Maximum = SplitByCommon.Count - 2;
-                this.progressBar1.Minimum = 0;
-                backgroundWorker.WorkerReportsProgress = true;
-
-                //    Setup: Construct object for passing to worker
-                var ObjectForPassing = new List<Tuple<string, string>>();
-                foreach (var eachFilename in FilenameList.Select((Value, Index) => new { Index, Value }))
-                {
-                    string SourceFilename = eachFilename.Value;
-                    string OutputPath = OutputFoldersList[eachFilename.Index];
-                    //MessageBox.Show($"SourceFilename: {SourceFilename}\nOutputPath: {OutputPath}");
-                    ObjectForPassing.Add(new Tuple<string, string>(OutputPath, SourceFilename));
-                }
-                backgroundWorker.RunWorkerAsync(ObjectForPassing);
             }
             else
             {
-                //    The version with selecting output folder
-                FolderBrowserDialog folderBrowserDialog1 = new FolderBrowserDialog();
-                if (folderBrowserDialog1.ShowDialog() == DialogResult.OK &&
-                    String.IsNullOrEmpty(folderBrowserDialog1.SelectedPath) == false)
+                using (FolderBrowserDialog folderBrowserDialog1 = new FolderBrowserDialog())
                 {
-                    string OutputFolder = folderBrowserDialog1.SelectedPath;
-                    string InputFilenames = textBox1.Text;
-
-                    List<string> FilenameList = InputFilenames.Split(',').ToList<string>();
-
-                    //    Setup: Config progressbar
-                    this.progressBar1.Maximum = FilenameList.Count - 2;
-                    this.progressBar1.Minimum = 0;
-                    backgroundWorker.WorkerReportsProgress = true;
-                    var ObjectForPassing = new Tuple<string, List<string>>(OutputFolder, FilenameList);
-                    backgroundWorker.RunWorkerAsync(ObjectForPassing);
-                }
-                else
-                {
-                    //  Back to normal mode
-                    ConvertButton.Text = "Convert";
-                    BrowseFileButton.Enabled = true;
-                    textBox1.Enabled = true;
+                    if (folderBrowserDialog1.ShowDialog() == DialogResult.OK &&
+                        !String.IsNullOrEmpty(folderBrowserDialog1.SelectedPath))
+                    {
+                        string outputFolder = folderBrowserDialog1.SelectedPath;
+                        foreach (var eachFilename in validFiles)
+                        {
+                            jobs.Add(new Tuple<string, string>(outputFolder, eachFilename));
+                        }
+                    }
+                    else
+                    {
+                        return;
+                    }
                 }
             }
+
+            if (jobs.Count == 0)
+            {
+                MessageBox.Show("No valid input files found.");
+                return;
+            }
+
+            UpdateUIComponents(ConvertButton, BrowseFileButton, textBox1);
+            this.progressBar1.Minimum = 0;
+            this.progressBar1.Maximum = jobs.Count;
+            this.progressBar1.Value = 0;
+            backgroundWorker.RunWorkerAsync(jobs);
         }
 
         private void UpdateUIComponents(
@@ -146,10 +167,6 @@ namespace TableDataProcessingTool
             System.Windows.Forms.Button BrowseFileButton,
             TextBox textBox1)
         {
-            if (backgroundWorker.IsBusy.Equals(true))
-            {
-                backgroundWorker.CancelAsync();
-            }
             //    Update UI components
             ConvertButton.Text = "Cancel";
             BrowseFileButton.Enabled = false;
@@ -158,59 +175,66 @@ namespace TableDataProcessingTool
 
         private void backgroundWorker_DoWork(object sender, DoWorkEventArgs e)
         {
-            if (checkBox1.Checked)
+            var jobs = e.Argument as List<Tuple<string, string>>;
+            if (jobs == null)
             {
-                var Arguments = e.Argument as List<Tuple<string, string>>;
-
-                foreach (var EachFile in Arguments.Select((Value, Index) => new { Index, Value }))
-                {
-                    string NameOfFileForProcessing = EachFile.Value.Item2.Replace("\"", "");
-                    if (String.IsNullOrEmpty(NameOfFileForProcessing) == true)
-                    {
-                        continue;
-                    }
-
-                    new CSharpFiles.FileConverter(NameOfFileForProcessing, EachFile.Value.Item1);
-
-                    //    Report progress
-                    backgroundWorker.ReportProgress(EachFile.Index, NameOfFileForProcessing + '\t' + " file convertion finished." + System.Environment.NewLine);
-                }
+                return;
             }
-            else
+
+            for (int index = 0; index < jobs.Count; index++)
             {
-                var Arguments = e.Argument as Tuple<string, List<string>>;
-                var OutputFolder = Arguments.Item1;
-                var FilenameList = Arguments.Item2;
-
-                foreach (var EachFile in FilenameList.Select((Value, Index) => new { Index, Value }))
+                if (backgroundWorker.CancellationPending)
                 {
-                    string NameOfFileForProcessing = EachFile.Value.Replace("\"", "");
-                    if (String.IsNullOrEmpty(NameOfFileForProcessing) == true)
-                    {
-                        continue;
-                    }
-
-                    new CSharpFiles.FileConverter(NameOfFileForProcessing, OutputFolder);
-
-                    //    Report progress
-                    backgroundWorker.ReportProgress(EachFile.Index, NameOfFileForProcessing + '\t' + " file convertion finished." + System.Environment.NewLine);
+                    e.Cancel = true;
+                    break;
                 }
+
+                string outputFolder = jobs[index].Item1;
+                string nameOfFileForProcessing = jobs[index].Item2;
+                if (String.IsNullOrEmpty(nameOfFileForProcessing))
+                {
+                    continue;
+                }
+
+                new CSharpFiles.FileConverter(nameOfFileForProcessing, outputFolder);
+
+                //    Report progress
+                backgroundWorker.ReportProgress(index + 1, nameOfFileForProcessing + '\t' + " file convertion finished." + System.Environment.NewLine);
             }
         }
 
         private void backgroundWorker_ProgressChanged(object sender, ProgressChangedEventArgs e)
         {
-            this.progressBar1.Value = e.ProgressPercentage;
-            this.ProcessingInfo.AppendText(e.UserState.ToString());
+            int clamped = Math.Min(this.progressBar1.Maximum, Math.Max(this.progressBar1.Minimum, e.ProgressPercentage));
+            this.progressBar1.Value = clamped;
+            if (e.UserState != null)
+            {
+                this.ProcessingInfo.AppendText(e.UserState.ToString());
+            }
         }
 
         private void backgroundWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
         {
-            MessageBox.Show("All tasks finished.");
-            textBox1.Text = "";
+            if (e.Error != null)
+            {
+                this.ProcessingInfo.AppendText("Error: " + e.Error.Message + System.Environment.NewLine);
+                MessageBox.Show("Conversion failed: " + e.Error.Message);
+            }
+            else if (e.Cancelled)
+            {
+                this.ProcessingInfo.AppendText("Conversion cancelled." + System.Environment.NewLine);
+                MessageBox.Show("Conversion cancelled.");
+            }
+            else
+            {
+                this.ProcessingInfo.AppendText("All tasks finished." + System.Environment.NewLine);
+                MessageBox.Show("All tasks finished.");
+                textBox1.Text = "";
+            }
+            textBox1.Enabled = true;
             BrowseFileButton.Enabled = true;
+            ConvertButton.Enabled = true;
             ConvertButton.Text = "Convert";
-
         }
 
     }
