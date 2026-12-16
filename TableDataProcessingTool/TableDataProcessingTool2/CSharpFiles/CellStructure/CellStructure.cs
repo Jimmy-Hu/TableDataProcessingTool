@@ -35,6 +35,9 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public CellStructure()
         {
+            this.StringData = "";
+            this.SplitResult = new List<CellStructure>();
+            this.Labels = new List<string>();
 
         }
 
