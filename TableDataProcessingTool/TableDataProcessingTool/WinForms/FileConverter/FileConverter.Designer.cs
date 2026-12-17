@@ -37,11 +37,13 @@
             this.textBox1 = new System.Windows.Forms.TextBox();
             this.label1 = new System.Windows.Forms.Label();
             this.checkBox1 = new System.Windows.Forms.CheckBox();
+            this.DarkModeCheckBox = new System.Windows.Forms.CheckBox();
             this.groupBox1.SuspendLayout();
             this.SuspendLayout();
             // 
             // groupBox1
             // 
+            this.groupBox1.Controls.Add(this.DarkModeCheckBox);
             this.groupBox1.Controls.Add(this.checkBox1);
             this.groupBox1.Controls.Add(this.progressBar1);
             this.groupBox1.Controls.Add(this.ProcessingInfo);
@@ -135,6 +137,18 @@
             this.checkBox1.Text = "Put output file in the same folder of input";
             this.checkBox1.UseVisualStyleBackColor = true;
             // 
+            // DarkModeCheckBox
+            // 
+            this.DarkModeCheckBox.AutoSize = true;
+            this.DarkModeCheckBox.Font = new System.Drawing.Font("Times New Roman", 11.25F);
+            this.DarkModeCheckBox.Location = new System.Drawing.Point(644, 78);
+            this.DarkModeCheckBox.Name = "DarkModeCheckBox";
+            this.DarkModeCheckBox.Size = new System.Drawing.Size(96, 21);
+            this.DarkModeCheckBox.TabIndex = 8;
+            this.DarkModeCheckBox.Text = "Dark Mode";
+            this.DarkModeCheckBox.UseVisualStyleBackColor = true;
+            this.DarkModeCheckBox.CheckedChanged += new System.EventHandler(this.DarkModeCheckBox_CheckedChanged);
+            // 
             // FileConverter
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -160,5 +174,6 @@
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.ProgressBar progressBar1;
         private System.Windows.Forms.CheckBox checkBox1;
+        private System.Windows.Forms.CheckBox DarkModeCheckBox;
     }
 }
