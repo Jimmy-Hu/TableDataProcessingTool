@@ -32,11 +32,13 @@
             this.label_cellSum = new System.Windows.Forms.Label();
             this.label_cellMin = new System.Windows.Forms.Label();
             this.label_cellMax = new System.Windows.Forms.Label();
+            this.checkBox_DarkMode = new System.Windows.Forms.CheckBox();
             this.groupBox_Main.SuspendLayout();
             this.SuspendLayout();
             // 
             // groupBox_Main
             // 
+            this.groupBox_Main.Controls.Add(this.checkBox_DarkMode);
             this.groupBox_Main.Controls.Add(this.label_cellMax);
             this.groupBox_Main.Controls.Add(this.label_cellMin);
             this.groupBox_Main.Controls.Add(this.label_cellSum);
@@ -75,6 +77,17 @@
             this.label_cellMax.TabIndex = 2;
             this.label_cellMax.Text = "label_cellMax";
             // 
+            // checkBox_DarkMode
+            // 
+            this.checkBox_DarkMode.AutoSize = true;
+            this.checkBox_DarkMode.Location = new System.Drawing.Point(630, 26);
+            this.checkBox_DarkMode.Name = "checkBox_DarkMode";
+            this.checkBox_DarkMode.Size = new System.Drawing.Size(107, 24);
+            this.checkBox_DarkMode.TabIndex = 3;
+            this.checkBox_DarkMode.Text = "Dark Mode";
+            this.checkBox_DarkMode.UseVisualStyleBackColor = true;
+            this.checkBox_DarkMode.CheckedChanged += new System.EventHandler(this.checkBox_DarkMode_CheckedChanged);
+            // 
             // SelectedCellsInfo
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -96,5 +109,6 @@
         private System.Windows.Forms.Label label_cellSum;
         private System.Windows.Forms.Label label_cellMax;
         private System.Windows.Forms.Label label_cellMin;
+        private System.Windows.Forms.CheckBox checkBox_DarkMode;
     }
 }
