@@ -35,6 +35,8 @@
             this.colorSelectorComboBox = new TableDataProcessingTool.ExtendedComponents.ColorSelectorComboBox();
             this.button_Apply = new System.Windows.Forms.Button();
             this.label1 = new System.Windows.Forms.Label();
+            this.label_DarkMode = new System.Windows.Forms.Label();
+            this.checkBox_DarkMode = new System.Windows.Forms.CheckBox();
             this.tabControl_Setting.SuspendLayout();
             this.StylePage.SuspendLayout();
             this.SuspendLayout();
@@ -50,6 +52,8 @@
             // 
             // StylePage
             // 
+            this.StylePage.Controls.Add(this.checkBox_DarkMode);
+            this.StylePage.Controls.Add(this.label_DarkMode);
             this.StylePage.Controls.Add(this.label1);
             this.StylePage.Controls.Add(this.fontSelectorComboBox);
             this.StylePage.Controls.Add(this.label_BackColor);
@@ -499,6 +503,26 @@
             this.label1.TabIndex = 3;
             this.label1.Text = "Font:";
             // 
+            // label_DarkMode
+            // 
+            this.label_DarkMode.AutoSize = true;
+            this.label_DarkMode.Location = new System.Drawing.Point(6, 79);
+            this.label_DarkMode.Name = "label_DarkMode";
+            this.label_DarkMode.Size = new System.Drawing.Size(43, 13);
+            this.label_DarkMode.TabIndex = 4;
+            this.label_DarkMode.Text = "Theme:";
+            // 
+            // checkBox_DarkMode
+            // 
+            this.checkBox_DarkMode.AutoSize = true;
+            this.checkBox_DarkMode.Location = new System.Drawing.Point(101, 78);
+            this.checkBox_DarkMode.Name = "checkBox_DarkMode";
+            this.checkBox_DarkMode.Size = new System.Drawing.Size(79, 17);
+            this.checkBox_DarkMode.TabIndex = 5;
+            this.checkBox_DarkMode.Text = "Dark Mode";
+            this.checkBox_DarkMode.UseVisualStyleBackColor = true;
+            this.checkBox_DarkMode.CheckedChanged += new System.EventHandler(this.checkBox_DarkMode_CheckedChanged);
+            // 
             // SettingWindow
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -525,5 +549,7 @@
         private System.Windows.Forms.Label label_BackColor;
         private TableDataProcessingTool.ExtendedComponents.FontSelectorComboBox fontSelectorComboBox;
         private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Label label_DarkMode;
+        private System.Windows.Forms.CheckBox checkBox_DarkMode;
     }
 }
