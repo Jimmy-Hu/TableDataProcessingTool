@@ -1,6 +1,7 @@
 ﻿using ProtoBuf;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -8,62 +9,49 @@ using System.Threading.Tasks;
 
 namespace TableDataProcessingTool2.CSharpFiles
 {
-    [ProtoContract]
     public class BaseClass
     {
-        public static T DeepClone<T>(T obj)
+        [return: NotNullIfNotNull(nameof(obj))]
+        public static T? DeepClone<T>(T? obj)
         {
             if (obj == null)
             {
-                return default(T); // Handle null input
+                return default; // Handle null input
             }
             using (var ms = new MemoryStream())
             {
                 ProtoBuf.Serializer.Serialize(ms, obj);
                 ms.Position = 0;
-                return Serializer.Deserialize<T>(ms);
+                return Serializer.Deserialize<T>(ms)!;
             }
         }
 
         //	Reference: https://stackoverflow.com/a/49160189/6667035
-        public object ExecuteWithReflection(string methodName, object classInstanceInput = null, object parameterObject = null)
+        public object? ExecuteWithReflection(string methodName, object? classInstanceInput = null, object? parameterObject = null)
         {
             Type typeInstance = this.GetType();
-
-            if (typeInstance != null)
+            MethodInfo? methodInfo = typeInstance.GetMethod(methodName);
+            if (methodInfo == null)
             {
-                System.Reflection.MethodInfo methodInfo = typeInstance.GetMethod(methodName);
-                ParameterInfo[] parameterInfo = methodInfo.GetParameters();
-
-                if (classInstanceInput is null)
-                {
-                    object classInstance = Activator.CreateInstance(typeInstance, null);
-
-                    if (parameterInfo.Length == 0)
-                    {
-                        // there is no parameter we can call with 'null'
-                        return methodInfo.Invoke(classInstance, null);
-                    }
-                    else
-                    {
-                        return methodInfo.Invoke(classInstance, new object[] { parameterObject });
-                    }
-                }
-                else
-                {
-                    if (parameterInfo.Length == 0)
-                    {
-                        // there is no parameter we can call with 'null'
-                        return methodInfo.Invoke(classInstanceInput, null);
-                    }
-                    else
-                    {
-                        return methodInfo.Invoke(classInstanceInput, new object[] { parameterObject });
-                    }
-                }
-
+                return null;
             }
-            return null;
+
+            ParameterInfo[] parameterInfo = methodInfo.GetParameters();
+            object? targetInstance = classInstanceInput ?? Activator.CreateInstance(typeInstance, null);
+            if (targetInstance == null)
+            {
+                return null;
+            }
+
+            if (parameterInfo.Length == 0)
+            {
+                // there is no parameter we can call with 'null'
+                return methodInfo.Invoke(targetInstance, null);
+            }
+            else
+            {
+                return methodInfo.Invoke(targetInstance, new object?[] { parameterObject });
+            }
         }
 
         //  Reference: https://stackoverflow.com/a/21416644/6667035
