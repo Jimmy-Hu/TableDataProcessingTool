@@ -27,7 +27,16 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public BlockStructure(BlockStructure BlockStructureInput)
         {
-            this.TableArray = BlockStructureInput.TableArray;
+            if (BlockStructureInput == null)
+            {
+                this.TableArray = new List<CellStructure>();
+                this.xsize = 0;
+                this.ysize = 0;
+                return;
+            }
+            this.xsize = BlockStructureInput.xsize;
+            this.ysize = BlockStructureInput.ysize;
+            this.TableArray = BlockStructureInput.TableArray.Select(cell => new CellStructure(cell)).ToList();
         }
 
         //  Is generic constructor in non-generic class supported?
