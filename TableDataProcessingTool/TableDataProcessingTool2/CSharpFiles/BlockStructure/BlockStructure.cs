@@ -45,11 +45,15 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public BlockStructure(dynamic x, dynamic y)
         {
-            if (x > 0 && y > 0)
+            int parsedX = (int)x;
+            int parsedY = (int)y;
+            if (parsedX > 0 && parsedY > 0)
             {
-                xsize = (int)x;
-                ysize = (int)y;
-                for (int i = 0; i < x * y; i++)
+                xsize = parsedX;
+                ysize = parsedY;
+                int total = xsize * ysize;
+                TableArray = new List<CellStructure>(total);
+                for (int i = 0; i < total; i++)
                 {
                     TableArray.Add(new CellStructure(""));
                 }
