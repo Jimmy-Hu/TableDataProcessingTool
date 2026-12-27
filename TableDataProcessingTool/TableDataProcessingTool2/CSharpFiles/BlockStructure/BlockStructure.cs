@@ -79,7 +79,7 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public BlockStructure(List<CellStructure> input, dynamic xsize_input, dynamic ysize_input)
         {
-            TableArray = input;
+            TableArray = input ?? new List<CellStructure>();
             xsize = (int)xsize_input;
             ysize = (int)ysize_input;
         }
