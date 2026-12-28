@@ -88,12 +88,25 @@ namespace TableDataProcessingTool2.CSharpFiles
         {
             try
             {
-                return TableArray[(int)y * xsize + (int)x];
+                int posX = (int)x;
+                int posY = (int)y;
+                if (posX < 0 || posX >= xsize || posY < 0 || posY >= ysize)
+                {
+                    Console.WriteLine($"x = {x}, y = {y} Index invalid");
+                    return new CellStructure("");
+                }
+                int index = posY * xsize + posX;
+                if (index < 0 || index >= TableArray.Count)
+                {
+                    Console.WriteLine($"x = {x}, y = {y} Index invalid");
+                    return new CellStructure("");
+                }
+                return TableArray[index];
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 Console.WriteLine($"x = {x}, y = {y} Index invalid");
-                return new CellStructure();
+                return new CellStructure("");
             }
         }
 
@@ -159,7 +172,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             {
                 Parallel.For(0, this.GetBlockSizeX(), x =>
                 {
-                    if (this.SetCell(CellStructureInput, x, y).Item1.Equals(false))
+                    if (this.SetCell(new CellStructure(CellStructureInput), x, y).Item1.Equals(false))
                     {
                         ReturnBool = false;
                     }
@@ -182,12 +195,20 @@ namespace TableDataProcessingTool2.CSharpFiles
         {
             try
             {
-                if ((int)LocationX > GetBlockSizeX() || (int)LocationY > GetBlockSizeY())
+                int posX = (int)LocationX;
+                int posY = (int)LocationY;
+                if (posX < 0 || posX >= GetBlockSizeX() || posY < 0 || posY >= GetBlockSizeY())
                 {
                     Console.WriteLine("Out Of Boundary!");
                     return new Tuple<bool, BlockStructure>(false, this);
                 }
-                TableArray[(int)LocationY * xsize + (int)LocationX] = CellStructureInput;
+                int index = posY * xsize + posX;
+                if (index < 0 || index >= TableArray.Count)
+                {
+                    Console.WriteLine("Out Of Boundary!");
+                    return new Tuple<bool, BlockStructure>(false, this);
+                }
+                TableArray[index] = CellStructureInput;
                 return new Tuple<bool, BlockStructure>(true, this);
             }
             catch (Exception ex)
@@ -201,7 +222,6 @@ namespace TableDataProcessingTool2.CSharpFiles
             where T1 : struct, IConvertible
             where T2 : struct, IConvertible
         {
-            this.SetCell(CellStructureInput, Location.Item1, Location.Item2);
             return this.SetCell(CellStructureInput, Location.Item1, Location.Item2);
         }
 
@@ -308,7 +328,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             {
                 Parallel.For(0, BlockStructureInput.GetBlockSizeX(), (x, stateX) =>
                 {
-                    ReturnObject.SetCell(BlockStructureInput.GetCell(x, y).SetBackGroundColor(NewBackGroundColor), x + this.GetBlockSizeX(), y);
+                    ReturnObject.SetCell(new CellStructure(BlockStructureInput.GetCell(x, y)).SetBackGroundColor(NewBackGroundColor), x + this.GetBlockSizeX(), y);
                 });
             });
 
@@ -332,7 +352,7 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public BlockStructure ConcatenateHorizontalInverse(BlockStructure BlockStructureInput, bool EnhancedMode = true)
         {
-            return BlockStructureInput.ConcatenateHorizontal(this, true);
+            return BlockStructureInput.ConcatenateHorizontal(this, EnhancedMode);
         }
 
         public BlockStructure ConcatenateVertical(BlockStructure BlockStructureInput)
@@ -399,7 +419,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             {
                 Parallel.For(0, BlockStructureInput.GetBlockSizeX(), (x, stateX) =>
                 {
-                    ReturnObject.SetCell(BlockStructureInput.GetCell(x, y).SetBackGroundColor(NewBackGroundColor), x, y + this.GetBlockSizeY());
+                    ReturnObject.SetCell(new CellStructure(BlockStructureInput.GetCell(x, y)).SetBackGroundColor(NewBackGroundColor), x, y + this.GetBlockSizeY());
                 });
             });
             return ReturnObject;
@@ -429,8 +449,8 @@ namespace TableDataProcessingTool2.CSharpFiles
                 throw new ArgumentNullException(nameof(converter));
             }
 
-            TableArray.ConvertAll(converter);
-            return this;
+            var convertedCells = TableArray.ConvertAll(cell => new CellStructure(converter(cell).ToString()));
+            return new BlockStructure(convertedCells, this.xsize, this.ysize);
         }
 
         /// <summary>
@@ -559,18 +579,19 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public double Maximum()
         {
-            var output = GetCell(0, 0).GetDouble().Value;
+            double? max = null;
             for (int y = 0; y < this.GetBlockSizeY(); y++)
             {
                 for (int x = 0; x < this.GetBlockSizeX(); x++)
                 {
-                    if (output < GetCell(x, y).GetDouble().Value)
+                    double? cellVal = GetCell(x, y).GetDouble();
+                    if (cellVal.HasValue && (!max.HasValue || max.Value < cellVal.Value))
                     {
-                        output = GetCell(x, y).GetDouble().Value;
+                        max = cellVal.Value;
                     }
                 }
             }
-            return output;
+            return max ?? double.NaN;
         }
 
         public BlockStructure Paste(Tuple<int, int> location, BlockStructure plane)
@@ -614,29 +635,45 @@ namespace TableDataProcessingTool2.CSharpFiles
 
         public BlockStructure RemoveBottomRows(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
-            TableArray = SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX(), this.GetBlockSizeY() - Count).TableArray;
+            if (Count < 0 || Count > this.GetBlockSizeY())
+                throw new ArgumentOutOfRangeException(nameof(Count));
+            var sub = SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
+            this.TableArray = sub.TableArray;
+            this.xsize = sub.xsize;
+            this.ysize = sub.ysize;
             return this;
         }
 
         public BlockStructure RemoveLeftColumns(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(Count, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
-            TableArray = SubBlock(new Tuple<int, int>(Count, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY()).TableArray;
+            if (Count < 0 || Count > this.GetBlockSizeX())
+                throw new ArgumentOutOfRangeException(nameof(Count));
+            var sub = SubBlock(new Tuple<int, int>(Count, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
+            this.TableArray = sub.TableArray;
+            this.xsize = sub.xsize;
+            this.ysize = sub.ysize;
             return this;
         }
 
         public BlockStructure RemoveRightColumns(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
-            TableArray = SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY()).TableArray;
+            if (Count < 0 || Count > this.GetBlockSizeX())
+                throw new ArgumentOutOfRangeException(nameof(Count));
+            var sub = SubBlock(new Tuple<int, int>(0, 0), this.GetBlockSizeX() - Count, this.GetBlockSizeY());
+            this.TableArray = sub.TableArray;
+            this.xsize = sub.xsize;
+            this.ysize = sub.ysize;
             return this;
         }
 
         public BlockStructure RemoveTopRows(in int Count)
         {
-            //    this = this.SubBlock(new Tuple<int, int>(0, Count), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
-            TableArray = SubBlock(new Tuple<int, int>(0, Count), this.GetBlockSizeX(), this.GetBlockSizeY() - Count).TableArray;
+            if (Count < 0 || Count > this.GetBlockSizeY())
+                throw new ArgumentOutOfRangeException(nameof(Count));
+            var sub = SubBlock(new Tuple<int, int>(0, Count), this.GetBlockSizeX(), this.GetBlockSizeY() - Count);
+            this.TableArray = sub.TableArray;
+            this.xsize = sub.xsize;
+            this.ysize = sub.ysize;
             return this;
         }
 
@@ -677,7 +714,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             return leftPart.ConcatenateHorizontal(rightPart);
         }
 
-        public BlockStructure InsertRow(int index, CellStructure initialCell = null)
+        public BlockStructure InsertRow(int index, CellStructure? initialCell = null)
         {
             if (index < 0 || index > GetBlockSizeY())
                 throw new ArgumentOutOfRangeException(nameof(index));
@@ -707,7 +744,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             return topPart.ConcatenateVertical(newRow).ConcatenateVertical(bottomPart);
         }
 
-        public BlockStructure InsertColumn(int index, CellStructure initialCell = null)
+        public BlockStructure InsertColumn(int index, CellStructure? initialCell = null)
         {
             if (index < 0 || index > GetBlockSizeX())
                 throw new ArgumentOutOfRangeException(nameof(index));
@@ -783,6 +820,10 @@ namespace TableDataProcessingTool2.CSharpFiles
             }
 
             double TotalCells = GetBlockSizeX() * GetBlockSizeY();
+            if (TotalCells == 0)
+            {
+                return 1;
+            }
             double SameCellCount = 0;
 
             for (int y = 0; y < GetBlockSizeY(); y++)
@@ -819,6 +860,11 @@ namespace TableDataProcessingTool2.CSharpFiles
                         TotalNotBlankCells = TotalNotBlankCells + 1;
                     }
                 }
+            }
+
+            if (TotalNotBlankCells == 0)
+            {
+                return 0;
             }
 
             double SameCellCount = 0;
@@ -1048,6 +1094,7 @@ namespace TableDataProcessingTool2.CSharpFiles
                         }
 
                         DataGridViewInput.Rows[rowIndex].Cells[(int)x].Style.BackColor = targetColor;
+                        DataGridViewInput.Rows[rowIndex].Cells[(int)x].Style.ForeColor = ThemeManager.GetContrastingForeColor(targetColor);
                     }
                 }
             }
@@ -1060,20 +1107,42 @@ namespace TableDataProcessingTool2.CSharpFiles
         public void FromDataGridView(ref DataGridView dataGridView)
         {
             xsize = dataGridView.Columns.Count;
-            ysize = dataGridView.Rows.Count;
-            for (int y = 0; y < ysize; y++)
+            int rowCount = 0;
+            for (int i = 0; i < dataGridView.Rows.Count; i++)
             {
+                if (!dataGridView.Rows[i].IsNewRow)
+                {
+                    rowCount++;
+                }
+            }
+            ysize = rowCount;
+
+            int total = xsize * ysize;
+            TableArray = new List<CellStructure>(total);
+            for (int i = 0; i < total; i++)
+            {
+                TableArray.Add(new CellStructure(""));
+            }
+
+            int targetY = 0;
+            for (int y = 0; y < dataGridView.Rows.Count; y++)
+            {
+                if (dataGridView.Rows[y].IsNewRow)
+                {
+                    continue;
+                }
                 for (int x = 0; x < xsize; x++)
                 {
-                    if (!(dataGridView.Rows[y].Cells[x].Value == null))
+                    object? cellVal = dataGridView.Rows[y].Cells[x].Value;
+                    var cell = new CellStructure(cellVal?.ToString() ?? "");
+                    var backColor = dataGridView.Rows[y].Cells[x].Style.BackColor;
+                    if (!backColor.IsEmpty)
                     {
-                        SetCell(new CellStructure(dataGridView.Rows[y].Cells[x].Value.ToString()), x, y);
+                        cell.SetBackGroundColor(backColor);
                     }
-                    else
-                    {
-                        SetCell(new CellStructure(), x, y);
-                    }
+                    SetCell(cell, x, targetY);
                 }
+                targetY++;
             }
         }
 
@@ -1214,7 +1283,19 @@ namespace TableDataProcessingTool2.CSharpFiles
             {
                 for (uint x = 0; x < this.GetBlockSizeX(); x++)
                 {
-                    output.Append(this.GetCell(x, y).GetString() + ",");
+                    if (x > 0)
+                    {
+                        output.Append(',');
+                    }
+                    string value = this.GetCell(x, y).GetString() ?? "";
+                    if (value.IndexOfAny(new char[] { ',', '"', '\r', '\n' }) >= 0)
+                    {
+                        output.Append('"').Append(value.Replace("\"", "\"\"")).Append('"');
+                    }
+                    else
+                    {
+                        output.Append(value);
+                    }
                 }
                 output.AppendLine();
             }
@@ -1224,7 +1305,7 @@ namespace TableDataProcessingTool2.CSharpFiles
         public void WriteExcel(string filename, string workbookname = "Sheet1")
         {
             // Create Workbook
-            IXLWorkbook workbook = new XLWorkbook();
+            using var workbook = new XLWorkbook();
 
             // Create Table
             IXLWorksheet worksheet = workbook.Worksheets.Add(workbookname);
@@ -1232,7 +1313,13 @@ namespace TableDataProcessingTool2.CSharpFiles
             {
                 for (int x = 0; x < this.GetBlockSizeX(); x++)
                 {
-                    worksheet.Cell(x + 1, y + 1).Value = GetCell(y, x).GetString();
+                    var cell = GetCell(x, y);
+                    var xlCell = worksheet.Cell(y + 1, x + 1);
+                    xlCell.Value = cell.GetString();
+                    if (cell.IsBackGroundColorUsed())
+                    {
+                        xlCell.Style.Fill.BackgroundColor = cell.GetBackGroundColor();
+                    }
                 }
             }
 
@@ -1255,7 +1342,7 @@ namespace TableDataProcessingTool2.CSharpFiles
             return output.ToString();
         }
 
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
             var Instance = obj as BlockStructure;
             if (Instance == null)
@@ -1288,7 +1375,7 @@ namespace TableDataProcessingTool2.CSharpFiles
         public override int GetHashCode()
         {
             //  Based on https://stackoverflow.com/a/61000527/6667035
-            byte[] encoded = System.Security.Cryptography.SHA256.Create().ComputeHash(Encoding.UTF8.GetBytes(this.ToString()));
+            byte[] encoded = System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(this.ToString()));
             return BitConverter.ToInt32(encoded, 0);
         }
     }
