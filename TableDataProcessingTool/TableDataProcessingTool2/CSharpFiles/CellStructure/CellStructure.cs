@@ -38,7 +38,31 @@ namespace TableDataProcessingTool2.CSharpFiles
             this.StringData = "";
             this.SplitResult = new List<CellStructure>();
             this.Labels = new List<string>();
+        }
 
+        public CellStructure(CellStructure? other)
+        {
+            if (other == null)
+            {
+                this.StringData = "";
+                this.SplitResult = new List<CellStructure>();
+                this.Labels = new List<string>();
+                return;
+            }
+            this.StringData = other.StringData ?? "";
+            this.dateTime = other.dateTime;
+            this.IntNumber = other.IntNumber;
+            this.FloatNumber = other.FloatNumber;
+            this.DoubleNumber = other.DoubleNumber;
+            this.DecimalNumber = other.DecimalNumber;
+            this.SplitResult = other.SplitResult != null
+                ? other.SplitResult.Select(c => new CellStructure(c)).ToList()
+                : new List<CellStructure>();
+            this.UseBackGroundColor = other.UseBackGroundColor;
+            this.BackGroundColorARGB = other.BackGroundColorARGB;
+            this.Labels = other.Labels != null
+                ? new List<string>(other.Labels)
+                : new List<string>();
         }
 
         public CellStructure(string InputString)
