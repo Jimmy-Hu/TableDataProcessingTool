@@ -65,8 +65,9 @@ namespace TableDataProcessingTool2.CSharpFiles
                 : new List<string>();
         }
 
-        public CellStructure(string InputString)
+        public CellStructure(string? InputString)
         {
+            InputString ??= "";
             this.StringData = InputString;
 
             //    Try to convert to DateTime structure
