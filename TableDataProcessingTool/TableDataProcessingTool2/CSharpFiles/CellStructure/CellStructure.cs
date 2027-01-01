@@ -119,8 +119,9 @@ namespace TableDataProcessingTool2.CSharpFiles
             Labels = new List<string>();
         }
 
-        public CellStructure(string InputString, params char[] Separators)
+        public CellStructure(string? InputString, params char[] Separators)
         {
+            InputString ??= "";
             this.StringData = InputString;
 
             //    Try to convert to DateTime structure
