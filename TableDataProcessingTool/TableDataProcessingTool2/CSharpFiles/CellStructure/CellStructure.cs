@@ -181,8 +181,9 @@ namespace TableDataProcessingTool2.CSharpFiles
             }
             Labels = new List<string>();
         }
-        public CellStructure(string InputString, string RegexPatternInput)
+        public CellStructure(string? InputString, string RegexPatternInput)
         {
+            InputString ??= "";
             string StringForProcessing = System.Text.RegularExpressions.Regex.Replace(InputString, RegexPatternInput, String.Empty);
 
             this.StringData = StringForProcessing;
@@ -224,7 +225,7 @@ namespace TableDataProcessingTool2.CSharpFiles
                 this.DoubleNumber = null;
             }
             //    Try to convert to decimal number
-            if (decimal.TryParse(InputString, out decimal DecimalNumberParsingResult))
+            if (decimal.TryParse(StringForProcessing, out decimal DecimalNumberParsingResult))
             {
                 this.DecimalNumber = DecimalNumberParsingResult;
             }
